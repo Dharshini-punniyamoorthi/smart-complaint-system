@@ -178,6 +178,13 @@ tr:nth-child(even) {
   border: 1px solid #ccc;
 }
 
+.form-card pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin-top: 15px;
+    font-size: 13px;
+}
+
 .form-card textarea {
   resize: none;
 }
