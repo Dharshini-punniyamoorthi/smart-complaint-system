@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const backendBase = './backend'; // adjust if your backend is served elsewhere
+  const backendBase = '../backend'; // backend/ sits at the project root, one level above frontend/
 
   // Helpers
   function qs(sel, ctx = document) { return ctx.querySelector(sel); }
@@ -149,7 +149,7 @@
       if (!title || !details) { showMessage(msg, 'Title and details required.', 'error'); return; }
 
       const payload = { title, details, contact };
-      const url = `${backendBase}/submit_complaint.php`;
+      const url = `${backendBase}/add-complaint.php`;
       const result = await apiPost(url, payload);
       if (result && result.success && result.complaint_id) {
         showMessage(msg, `Complaint submitted. ID: ${result.complaint_id}`, 'success');
@@ -180,7 +180,7 @@
       const id = fd.get('complaint_id')?.trim();
       if (!id) { showMessage(msg, 'Enter complaint ID to track.', 'error'); return; }
 
-      const url = `${backendBase}/track_complaint.php`;
+      const url = `${backendBase}/get-complaints.php`;
       const result = await apiPost(url, { complaint_id: id });
       if (result && result.success && result.status) {
         showMessage(msg, `Status: ${result.status}`, 'success');
