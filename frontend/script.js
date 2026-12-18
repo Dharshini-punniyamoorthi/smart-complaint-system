@@ -23,6 +23,9 @@
     return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
   }
 
+  // Returns the parsed JSON reply when the backend answers with JSON.
+  // Returns { apiUnavailable: true } when there is no backend to talk to, so
+  // callers can tell "no backend" apart from "the backend said no".
   async function apiPost(path, data) {
     try {
       const res = await fetch(path, {
@@ -31,10 +34,10 @@
         body: JSON.stringify(data)
       });
       const text = await res.text();
-      // backend might return JSON or plain text. Try parse.
-      try { return JSON.parse(text); } catch (e) { return { ok: res.ok, body: text }; }
+      // A non-JSON reply means we never reached the API (static host, 404 page, empty file).
+      try { return JSON.parse(text); } catch (e) { return { apiUnavailable: true }; }
     } catch (err) {
-      return { ok: false, error: err.message };
+      return { apiUnavailable: true, error: err.message };
     }
   }
 
@@ -66,12 +69,9 @@
       if (result && result.success) {
         showMessage(msg, 'Registration successful. You may login now.', 'success');
         form.reset();
-      } else if (result && result.ok === false && result.error) {
-        // network or server error
-        showMessage(msg, 'Registration failed: ' + result.error, 'error');
-      } else if (result && result.body) {
-        // non-JSON response from server
-        showMessage(msg, String(result.body), 'info');
+      } else if (result && !result.apiUnavailable) {
+        // The backend answered but rejected the registration
+        showMessage(msg, result.message || 'Registration failed. Please try again.', 'error');
       } else {
         // Demo fallback: store user in localStorage
         const users = JSON.parse(localStorage.getItem('demo_users') || '[]');
@@ -104,11 +104,17 @@
 
       const url = `${backendBase}/login.php`;
       const result = await apiPost(url, { email, password });
-      if (result && result.success && result.token) {
-        // Example: store token and redirect
-        localStorage.setItem('auth_token', result.token);
+      if (result && result.success) {
+        // Store the token when the backend issues one, then redirect
+        if (result.token) localStorage.setItem('auth_token', result.token);
         showMessage(msg, 'Login successful. Redirecting...', 'success');
         setTimeout(() => { window.location.href = 'user-dashboard.html'; }, 800);
+        return;
+      }
+
+      if (result && !result.apiUnavailable) {
+        // The backend answered but rejected these credentials
+        showMessage(msg, result.message || 'Login failed. Check credentials.', 'error');
         return;
       }
 
