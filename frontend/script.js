@@ -19,6 +19,17 @@
     setTimeout(() => { el.textContent = ''; el.className = 'message'; }, 5000);
   }
 
+  // Demo accounts live in localStorage, so the password itself must never be stored.
+  // Each account keeps a random salt plus SHA-256(salt + password).
+  async function hashPassword(password, salt) {
+    if (!window.crypto || !window.crypto.subtle) return null;
+    const data = new TextEncoder().encode(salt + password);
+    const digest = await window.crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
   function isEmail(email) {
     return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
   }
@@ -78,7 +89,15 @@
         if (users.find(u => u.email === email)) {
           showMessage(msg, 'Email already registered (demo).', 'error');
         } else {
-          users.push({ name, email, password });
+          const salt = window.crypto && window.crypto.randomUUID
+            ? window.crypto.randomUUID()
+            : null;
+          const passwordHash = salt ? await hashPassword(password, salt) : null;
+          if (!passwordHash) {
+            showMessage(msg, 'Demo login needs Web Crypto. Serve the app from localhost and try again.', 'error');
+            return;
+          }
+          users.push({ name, email, salt, passwordHash });
           localStorage.setItem('demo_users', JSON.stringify(users));
           showMessage(msg, 'Registered (demo). You can now login.', 'success');
           form.reset();
@@ -114,7 +133,9 @@
 
       // fallback demo: check localStorage
       const users = JSON.parse(localStorage.getItem('demo_users') || '[]');
-      const user = users.find(u => u.email === email && u.password === password);
+      const record = users.find(u => u.email === email);
+      const recordHash = record ? await hashPassword(password, record.salt) : null;
+      const user = recordHash && record.passwordHash === recordHash ? record : null;
       if (user) {
   localStorage.setItem(
     'auth_user',
